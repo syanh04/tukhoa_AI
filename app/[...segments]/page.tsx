@@ -10,6 +10,7 @@ type RouteProps = {
 }
 
 const routeTitles: Record<string, string> = {
+  compact: 'Bản xem trước giao diện thu gọn (Kiểu cây & Thanh cuộn)',
   login: 'Đăng nhập thành viên',
   register: 'Đăng ký nhanh',
   'verify-phone': 'Xác thực số điện thoại',

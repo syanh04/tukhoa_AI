@@ -15,6 +15,7 @@ import { AccountExperience } from '@/components/account-experience';
 import { KioskExperience } from '@/components/kiosk-experience';
 import { SendFlowScreens } from '@/components/send-flow';
 import { AdminDashboard } from '@/components/admin-dashboard';
+import CompactPreview from '@/components/compact-preview';
 import type { DemoState } from '@/components/new-model-ui';
 
 const groups = [
@@ -366,6 +367,13 @@ export default function SmartLockerApp({
       ? stateParam
       : 'ready'
   ) as DemoState;
+
+  if (route === '/compact') {
+    const tabParam = params.get('tab');
+    const initialTab =
+      tabParam === 'send' || tabParam === 'receive' || tabParam === 'lockers' ? tabParam : 'home';
+    return <CompactPreview initialTab={initialTab} />;
+  }
 
   if (['/login', '/register', '/verify-phone', '/member', '/device/confirm', '/track'].includes(route)) {
     return <AccountExperience route={route} query={query} state={modelState} />;
