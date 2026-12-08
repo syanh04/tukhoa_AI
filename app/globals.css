@@ -436,4 +436,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible{ou
 .cp-legend-inline i{display:inline-block;width:8px;height:8px;border-radius:2px}
 .cp-legend-inline .dot-free{background:#cbead7;border:1px solid #286744}
 .cp-legend-inline .dot-busy{background:#ffe5b4;border:1px solid #9c6b16}
+.cp-legend-inline .dot-hold{background:#dbe6fe;border:1px solid #425b9b}
 .cp-legend-inline .dot-fault{background:#ffd7d3;border:1px solid #a83229}
+.compact-root .locker-grid{grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.compact-root .locker-cell{min-width:0;min-height:27px!important;padding:0;font-size:8.5px;aspect-ratio:auto}

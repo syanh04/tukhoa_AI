@@ -1217,8 +1217,7 @@ export default function CompactPreview({ initialTab = 'home' }: { initialTab?: C
                 className={lockerSubView === 'cells' ? 'is-active' : ''}
                 onClick={() => setLockerSubView('cells')}
               >
-                Sơ đồ ngăn · {activeBrowseLocker?.name.split(' · ')[0] ?? 'Trạm'} (
-                {activeBrowseLocker?.availableCounts.totalAvailable ?? 0} trống)
+                Sơ đồ ngăn ({activeBrowseLocker?.availableCounts.totalAvailable ?? 0} trống)
               </button>
             </div>
 
@@ -1261,13 +1260,16 @@ export default function CompactPreview({ initialTab = 'home' }: { initialTab?: C
                   <div className="cp-between">
                     <div className="cp-legend-inline">
                       <span>
-                        <i className="dot-free" /> Trống (chạm để đặt)
+                        <i className="dot-free" /> Trống (chạm đặt)
                       </span>
                       <span>
                         <i className="dot-busy" /> Có hàng
                       </span>
                       <span>
-                        <i className="dot-fault" /> Bảo trì
+                        <i className="dot-hold" /> Giữ
+                      </span>
+                      <span>
+                        <i className="dot-fault" /> Lỗi
                       </span>
                     </div>
                     <select
