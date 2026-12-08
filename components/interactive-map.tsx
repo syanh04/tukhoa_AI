@@ -85,14 +85,16 @@ export function ExpandableMap({
           </button>
         </div>
         <div className="map-dialog-canvas">
-          <MapCanvas
-            points={points}
-            selectedId={selectedId}
-            currentLocation={currentLocation}
-            route={route}
-            focusSelected={focusSelected}
-            onSelect={onSelect}
-          />
+          {isOpen && (
+            <MapCanvas
+              points={points}
+              selectedId={selectedId}
+              currentLocation={currentLocation}
+              route={route}
+              focusSelected={focusSelected}
+              onSelect={onSelect}
+            />
+          )}
         </div>
       </dialog>
     </section>

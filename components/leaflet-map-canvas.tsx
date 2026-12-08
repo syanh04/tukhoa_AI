@@ -50,28 +50,45 @@ function SyncViewport({
 
   useEffect(() => {
     if (points.length === 0) return
+    const validPoints = points.filter((p) => Number.isFinite(p.lat) && Number.isFinite(p.lng))
+    if (validPoints.length === 0) return
+
+    const size = map.getSize()
+    const canAnimate = size.x > 0 && size.y > 0
 
     // Nếu là màn hình theo dõi lộ trình (có route) -> luôn căn vừa toàn bộ tuyến đường thực tế
     if (route && route.length > 1) {
-      const bounds = route.map((r) => [r.lat, r.lng] as [number, number])
-      map.fitBounds(bounds, { padding: [32, 32], maxZoom: 15 })
+      const bounds = route
+        .filter((r) => Number.isFinite(r.lat) && Number.isFinite(r.lng))
+        .map((r) => [r.lat, r.lng] as [number, number])
+      if (bounds.length > 1) {
+        map.fitBounds(bounds, { padding: [32, 32], maxZoom: 15, animate: canAnimate })
+      }
       prevPointsSignature.current = pointsSignature
       return
     }
 
-    const selected = points.find((p) => p.id === selectedId)
+    const selected = validPoints.find((p) => p.id === selectedId)
     const pointsChanged = prevPointsSignature.current !== pointsSignature
     const selectedChanged = prevSelectedId.current !== selectedId
 
     // Khi người dùng bấm chọn 1 trạm tủ cụ thể (hoặc bật focusSelected) -> bay mượt vào đúng trạm tủ đó!
     if (selected && (focusSelected || (selectedChanged && !pointsChanged))) {
-      map.flyTo([selected.lat, selected.lng], 15, { duration: 0.55 })
-    } else if (points.length === 1) {
-      map.flyTo([points[0].lat, points[0].lng], 15, { duration: 0.55 })
+      if (canAnimate) {
+        map.flyTo([selected.lat, selected.lng], 15, { duration: 0.45 })
+      } else {
+        map.setView([selected.lat, selected.lng], 15, { animate: false })
+      }
+    } else if (validPoints.length === 1) {
+      if (canAnimate) {
+        map.flyTo([validPoints[0].lat, validPoints[0].lng], 15, { duration: 0.45 })
+      } else {
+        map.setView([validPoints[0].lat, validPoints[0].lng], 15, { animate: false })
+      }
     } else if (pointsChanged) {
       // Khi đổi Tỉnh/Thành -> nhảy bản đồ bao quát toàn bộ các tủ trong thành phố đó
-      const bounds = points.map((p) => [p.lat, p.lng] as [number, number])
-      map.fitBounds(bounds, { padding: [36, 36], maxZoom: 15 })
+      const bounds = validPoints.map((p) => [p.lat, p.lng] as [number, number])
+      map.fitBounds(bounds, { padding: [28, 28], maxZoom: 15, animate: canAnimate })
     }
 
     prevPointsSignature.current = pointsSignature
