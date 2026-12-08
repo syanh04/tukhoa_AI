@@ -1,0 +1,345 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DATABASE_URL_UNPOOLED")
+}
+
+model User {
+  id              String   @id @default(cuid())
+  fullName        String
+  firstName       String
+  phone           String   @unique
+  email           String?  @unique
+  cccd            String?
+  address         String?
+  city            String?
+  ward            String?
+  passwordHash    String
+  role            String   @default("MEMBER") // MEMBER | ADMIN
+  phoneVerified   Boolean  @default(false)
+  tier            String   @default("SILVER") // SILVER | GOLD | DIAMOND
+  completedOrders Int      @default(0)
+  greenPoints     Int      @default(0)
+  co2SavedGrams   Int      @default(0)
+  largeType       Boolean  @default(false)
+  childrenMode    Boolean  @default(false)
+  duressEnabled   Boolean  @default(false)
+  normalPinHash   String?
+  duressPinHash   String?
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  sessions        AuthSession[]
+  vouchers        Voucher[]
+  orders          Order[]
+  shares          ShareLink[]
+  disputes        Dispute[]
+  carryBookings   PeerCarryBooking[]
+  pairingSessions DevicePairingSession[]
+}
+
+model AuthSession {
+  id        String   @id @default(cuid())
+  token     String   @unique
+  userId    String
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  expiresAt DateTime
+  createdAt DateTime @default(now())
+}
+
+model PhoneOtpChallenge {
+  id                String    @id @default(cuid())
+  purpose           String    // REGISTER | KIOSK_SEND | KIOSK_MEMBER | TRACK_VERIFY | LOGIN
+  target            String    // normalized phone or order code
+  code              String    // 6-digit OTP
+  failedAttempts    Int       @default(0)
+  lockedUntil       DateTime?
+  expiresAt         DateTime
+  resendAvailableAt DateTime
+  verifiedAt        DateTime?
+  metadata          String?   // JSON metadata
+  createdAt         DateTime  @default(now())
+
+  @@index([purpose, target])
+}
+
+model Locker {
+  id            String  @id // sunrise | vincom | ben-thanh | utt-hn | cau-giay | hoan-kiem | da-nang-hc | da-nang-st
+  code          String  @unique
+  name          String
+  city          String  @default("Thành phố Hồ Chí Minh")
+  address       String
+  distanceLabel String
+  lat           Float
+  lng           Float
+  recommended   Boolean @default(false)
+  isSelected    Boolean @default(false)
+  online        Boolean @default(true)
+  totalCells    Int     @default(40)
+
+  cells           LockerCell[]
+  originOrders    Order[]          @relation("OriginLocker")
+  destOrders      Order[]          @relation("DestLocker")
+  temperatureLogs TemperatureLog[]
+}
+
+model LockerCell {
+  id              String   @id @default(cuid())
+  lockerId        String
+  locker          Locker   @relation(fields: [lockerId], references: [id], onDelete: Cascade)
+  code            String   // A01..A40, B2, C01..C03
+  size            String   // S | M | L
+  compartmentType String   @default("STANDARD") // STANDARD | COLD
+  state           String   @default("AVAILABLE") // AVAILABLE | RESERVED | OCCUPIED | OPENING | FAULT
+  temperatureC    Float?
+  currentOrderId  String?
+  updatedAt       DateTime @updatedAt
+
+  @@unique([lockerId, code])
+  @@index([lockerId, state])
+}
+
+model Order {
+  id                     String    @id @default(cuid())
+  code                   String    @unique
+  userId                 String?
+  user                   User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  channel                String    @default("APP") // APP | KIOSK
+  status                 String    @default("CREATED") // CREATED | DROPPED_OFF | IN_TRANSIT | READY_FOR_PICKUP | COMPLETED | EXPIRED | HELD | REJECTED
+  declaredValue          Int
+  securityLevel          Int       @default(2) // 1 | 2 | 3
+  itemName               String
+  itemCategory           String    @default("Quần áo")
+  compartmentType        String    @default("STANDARD") // STANDARD | COLD
+  parcelSize             String    @default("M") // S | M | L
+  estimatedWeightKg      Float     @default(1.2)
+  estimatedDimensions    String    @default("30×20×15 cm")
+  photoName              String?
+  aiSafetyPassed         Boolean   @default(true)
+  aiSafetyNote           String?
+  pledgeAccepted         Boolean   @default(true)
+  senderName             String
+  senderPhone            String
+  senderCccd             String?
+  senderAddress          String?
+  senderCity             String?
+  senderWard             String?
+  senderIdScanned        Boolean   @default(true)
+  receiverName           String
+  receiverPhone          String
+  receiverCccd           String?
+  receiverAddress        String?
+  receiverCity           String?
+  receiverWard           String?
+  originLockerId         String?
+  originLocker           Locker?   @relation("OriginLocker", fields: [originLockerId], references: [id], onDelete: SetNull)
+  destLockerId           String?
+  destLocker             Locker?   @relation("DestLocker", fields: [destLockerId], references: [id], onDelete: SetNull)
+  assignedCellCode       String?
+  payer                  String    @default("sender") // sender | receiver
+  paymentMethod          String    @default("Chuyển khoản QR")
+  paymentStatus          String    @default("UNPAID") // UNPAID | PAID | REFUNDED
+  shippingFee            Int
+  overweightFee          Int       @default(0)
+  insuranceFee           Int
+  discountAmount         Int       @default(0)
+  voucherCode            String?
+  totalAmount            Int
+  escrowEnabled          Boolean   @default(false)
+  escrowStatus           String    @default("NONE") // NONE | HELD | RELEASED | REFUNDED
+  dropQrToken            String?
+  dropQrExpiresAt        DateTime?
+  pickupDeadlineAt       DateTime?
+  trackingStep           Int       @default(0)
+  estimatedDeliveryLabel String    @default("16:40 hôm nay")
+  riskScore              Int       @default(15)
+  riskLevel              String    @default("low") // low | medium | high
+  riskReason             String?
+  riskDecision           String    @default("AUTO_APPROVED") // PENDING | APPROVED | HELD | REJECTED | AUTO_APPROVED
+  co2SavedGrams          Int       @default(800)
+  co2Label               String    @default("Gộp chuyến xe")
+  evidenceMatchPct       Int       @default(98)
+  serviceMode            String    @default("LOCKER") // LOCKER | HOME | INTERNATIONAL
+  serviceFee             Int       @default(0)
+  fragile                Boolean   @default(false)
+  serviceDetail          String?   // JSON: thông tin lấy/giao tận nhà hoặc tờ khai hải quan quốc tế
+  smsReceiptSent         Boolean   @default(false)
+  createdAt              DateTime  @default(now())
+  updatedAt              DateTime  @updatedAt
+
+  verification   VerificationSession?
+  trackingEvents TrackingEvent[]
+  payments       Payment[]
+  shares         ShareLink[]
+  disputes       Dispute[]
+  carryBookings  PeerCarryBooking[]
+}
+
+model VerificationSession {
+  id                 String    @id @default(cuid())
+  orderId            String    @unique
+  order              Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  otpCode            String
+  failedAttempts     Int       @default(0)
+  lockedUntil        DateTime?
+  codeExpiresAt      DateTime
+  resendAvailableAt  DateTime
+  orderCodeConfirmed Boolean   @default(false)
+  verifiedMethod     String?   // qr-otp | id
+  verifiedAt         DateTime?
+  openedAt           DateTime?
+  updatedAt          DateTime  @updatedAt
+}
+
+model TrackingEvent {
+  id         String    @id @default(cuid())
+  orderId    String
+  order      Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  stepIndex  Int
+  title      String
+  detail     String
+  state      String    // completed | in_progress | pending
+  occurredAt DateTime?
+
+  @@unique([orderId, stepIndex])
+}
+
+model Payment {
+  id            String    @id @default(cuid())
+  orderId       String
+  order         Order     @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  payer         String    // sender | receiver
+  method        String    // wallet | card | qr | cash
+  amount        Int
+  status        String    @default("PAID") // PENDING | PAID | FAILED
+  referenceCode String    @unique
+  paidAt        DateTime?
+  createdAt     DateTime  @default(now())
+}
+
+model Voucher {
+  id               String   @id @default(cuid())
+  code             String   @unique
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: Cascade)
+  title            String
+  description      String
+  discountType     String   // PERCENT_SHIP | FIXED | FREE_INSURANCE
+  discountValue    Int
+  maxDeclaredValue Int?
+  status           String   @default("AVAILABLE") // ACTIVE | AVAILABLE | USED
+  expiryLabel      String
+  createdAt        DateTime @default(now())
+}
+
+model ShareLink {
+  id            String   @id @default(cuid())
+  code          String   @unique
+  orderId       String?
+  order         Order?   @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  userId        String?
+  user          User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  recipientName String
+  durationLabel String
+  requireOtp    Boolean  @default(true)
+  status        String   @default("ACTIVE") // ACTIVE | USED | REVOKED | EXPIRED
+  expiresAt     DateTime
+  createdAt     DateTime @default(now())
+}
+
+model Dispute {
+  id               String   @id @default(cuid())
+  orderId          String
+  order            Order    @relation(fields: [orderId], references: [id], onDelete: Cascade)
+  userId           String?
+  user             User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  reason           String
+  evidenceMatchPct Int      @default(98)
+  status           String   @default("SUBMITTED") // SUBMITTED | UNDER_REVIEW | RESOLVED
+  createdAt        DateTime @default(now())
+}
+
+model PeerCarrier {
+  id        String  @id @default(cuid())
+  name      String  @unique
+  rating    Float
+  trips     Int
+  etaLabel  String
+  routeFrom String
+  routeTo   String
+  feeVnd    Int     @default(25000)
+  active    Boolean @default(true)
+
+  bookings PeerCarryBooking[]
+}
+
+model PeerCarryBooking {
+  id           String      @id @default(cuid())
+  orderId      String?
+  order        Order?      @relation(fields: [orderId], references: [id], onDelete: SetNull)
+  carrierId    String
+  carrier      PeerCarrier @relation(fields: [carrierId], references: [id], onDelete: Cascade)
+  userId       String?
+  user         User?       @relation(fields: [userId], references: [id], onDelete: SetNull)
+  feeVnd       Int         @default(25000)
+  escrowStatus String      @default("HELD") // HELD | RELEASED
+  status       String      @default("CONFIRMED") // CONFIRMED | IN_PROGRESS | COMPLETED
+  createdAt    DateTime    @default(now())
+}
+
+model TemperatureLog {
+  id         String   @id @default(cuid())
+  lockerId   String
+  locker     Locker   @relation(fields: [lockerId], references: [id], onDelete: Cascade)
+  degrees    Float
+  timeLabel  String
+  recordedAt DateTime @default(now())
+
+  @@index([lockerId, recordedAt])
+}
+
+model DevicePairingSession {
+  id          String    @id @default(cuid())
+  sessionCode String    @unique
+  matchNumber String
+  lockerId    String
+  lockerName  String
+  userId      String?
+  user        User?     @relation(fields: [userId], references: [id], onDelete: SetNull)
+  status      String    @default("PENDING") // PENDING | APPROVED | REJECTED | EXPIRED
+  expiresAt   DateTime
+  confirmedAt DateTime?
+  createdAt   DateTime  @default(now())
+}
+
+model KioskSendDraft {
+  id                 String   @id @default(cuid())
+  lockerId           String   @default("sunrise")
+  declaredValue      Int
+  senderName         String
+  senderPhone        String
+  receiverName       String
+  receiverPhone      String
+  otpChallengeId     String?
+  phoneVerified      Boolean  @default(false)
+  completedOrderCode String?
+  createdAt          DateTime @default(now())
+  updatedAt          DateTime @updatedAt
+}
+
+model AuditLog {
+  id        String   @id @default(cuid())
+  category  String   // ORDER | LOCKER | SECURITY | EMERGENCY | RISK | PAIRING | PAYMENT | DURESS
+  severity  String   @default("INFO") // INFO | WARNING | CRITICAL
+  actor     String
+  targetId  String?
+  message   String
+  metadata  String?
+  createdAt DateTime @default(now())
+
+  @@index([createdAt])
+}
